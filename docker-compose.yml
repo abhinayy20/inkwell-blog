@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - inkwell-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  cache:
+    image: redis:7
+    ports:
+      - "6379:6379"
+    networks:
+      - inkwell-net
+
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
+    networks:
+      - inkwell-net
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL}
+    ports:
+      - "3000:3000"
+    networks:
+      - inkwell-net
+    depends_on:
+      - backend
+
+networks:
+  inkwell-net:
+
+volumes:
+  pgdata:
